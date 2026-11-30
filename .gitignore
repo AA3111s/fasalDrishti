@@ -1,0 +1,105 @@
+# ====================== Python ======================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.whl
+.eggs/
+*.manifest
+*.spec
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Type checkers / linters
+.mypy_cache/
+.dmypy.json
+.pytype/
+.ruff_cache/
+
+# Testing / coverage
+htmlcov/
+.coverage
+.coverage.*
+.tox/
+.nox/
+.pytest_cache/
+coverage.xml
+*.cover
+
+# Jupyter / IPython
+.ipynb_checkpoints/
+*.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+
+# ====================== Node / Frontend ======================
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+.next/
+.nuxt/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# ====================== Data & large files ======================
+data/raw/*
+data/interim/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+*.tif
+*.tiff
+*.nc
+*.hdf
+*.h5
+*.zarr/
+*.parquet
+*.feather
+*.csv
+*.xlsx
+!data/ground_truth/*.csv
+!data/ground_truth/*.geojson
+
+# ====================== Models & experiments ======================
+experiments/models/
+experiments/mlruns/
+*.ckpt
+*.pt
+*.pth
+*.onnx
+*.joblib
+*.pkl
+
+# ====================== MLflow ======================
+mlruns/
+mlartifacts/
+
+# ====================== IDE / OS ======================
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ====================== Environment & secrets ======================
+.env
+.env.*
+*.pem
+*.key
+secrets/

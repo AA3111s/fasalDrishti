@@ -1,0 +1,66 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: fasaldrishti-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fasaldrishti}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fasaldrishti}
+      POSTGRES_DB: ${POSTGRES_DB:-fasaldrishti}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fasaldrishti} -d ${POSTGRES_DB:-fasaldrishti}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.14.3
+    container_name: fasaldrishti-mlflow
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:///mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fasaldrishti-api
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://fasaldrishti:fasaldrishti@db:5432/fasaldrishti}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      GEE_SERVICE_ACCOUNT: ${GEE_SERVICE_ACCOUNT:-}
+      NASA_POWER_API_URL: ${NASA_POWER_API_URL:-https://power.larc.nasa.gov/api/temporal/daily/point}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mlflow:
+        condition: service_started
+    volumes:
+      - ./data:/app/data
+      - ./experiments:/app/experiments
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: fasaldrishti-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
+  mlflow_data:
