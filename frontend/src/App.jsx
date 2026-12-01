@@ -2,6 +2,7 @@ import React from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Layout from './components/Layout';
 import Dashboard from './components/Dashboard';
+import Checkpoint from './components/Checkpoint';
 import MapView from './components/MapView';
 import BlockComparison from './components/BlockComparison';
 import LossEvents from './components/LossEvents';
@@ -40,6 +41,7 @@ export default function App() {
     <Layout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/checkpoint" element={<Checkpoint />} />
         <Route path="/map" element={<MapView />} />
         <Route path="/blocks" element={<BlockComparison />} />
         <Route path="/loss" element={<LossEvents />} />

@@ -17,8 +17,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY pyproject.toml ./
+COPY pyproject.toml README.md ./
 COPY src/ ./src/
+COPY data/synthetic/ ./data/synthetic/
 
 RUN [ -f README.md ] || touch README.md \
     && pip install --no-cache-dir --upgrade pip \

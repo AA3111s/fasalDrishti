@@ -13,6 +13,10 @@ const NAV_ITEMS = [
     ),
   },
   {
+    to: '/checkpoint',
+    label: 'Checkpoint Demo',
+  },
+  {
     to: '/map',
     label: 'Map View',
     icon: (
