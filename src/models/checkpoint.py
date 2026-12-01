@@ -102,7 +102,10 @@ def main() -> None:
         finally:
             staging.unlink(missing_ok=True)
     print(f"Wrote {destination}")
-    print(f"Synthetic {result['year']} holdout ({result['test_count']} parcels): {result['metrics']}")
+    print(
+        f"Synthetic {result['year']} holdout ({result['test_count']} parcels): "
+        f"{result['metrics']}"
+    )
 
 
 if __name__ == "__main__":

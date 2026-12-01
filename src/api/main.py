@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Dict
+from typing import Any, AsyncIterator, Dict, cast
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -53,10 +53,11 @@ app.include_router(village_router)
 
 
 @app.get("/api/checkpoint", tags=["Checkpoint"])
-def checkpoint_results() -> dict:
+def checkpoint_results() -> dict[str, Any]:
     """Return the exported synthetic checkpoint results."""
     try:
-        return json.loads((PATHS.data_interim / "checkpoint.json").read_text(encoding="utf-8"))
+        payload = (PATHS.data_interim / "checkpoint.json").read_text(encoding="utf-8")
+        return cast(dict[str, Any], json.loads(payload))
     except FileNotFoundError as exc:
         raise HTTPException(
             status_code=503, detail="Generate results with python -m src.models.checkpoint."
