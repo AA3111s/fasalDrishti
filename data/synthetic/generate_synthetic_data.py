@@ -29,7 +29,6 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 
 SEED = 42
-RNG = np.random.default_rng(SEED)
 
 BLOCKS = ["Sehore", "Ashta", "Ichhawar", "Budhni", "Nasrullaganj"]
 PARCELS_PER_BLOCK = 40  # → 200 total
@@ -101,38 +100,38 @@ def _double_logistic(doy: np.ndarray, sow_doy: float, peak_doy: float,
     return ndvi_base + (ndvi_peak - ndvi_base) * envelope
 
 
-def _evi_from_ndvi(ndvi: np.ndarray) -> np.ndarray:
+def _evi_from_ndvi(rng: np.random.Generator, ndvi: np.ndarray) -> np.ndarray:
     """Approximate EVI from NDVI (EVI ≈ 0.85·NDVI for moderate LAI)."""
-    return np.clip(0.85 * ndvi + RNG.normal(0, 0.02, size=ndvi.shape), 0, 1)
+    return np.clip(0.85 * ndvi + rng.normal(0, 0.02, size=ndvi.shape), 0, 1)
 
 
-def _ndwi_from_ndvi(ndvi: np.ndarray, rain_frac: np.ndarray) -> np.ndarray:
+def _ndwi_from_ndvi(rng: np.random.Generator, ndvi: np.ndarray, rain_frac: np.ndarray) -> np.ndarray:
     """NDWI loosely tracks canopy water; boosted during heavy rain."""
     return np.clip(0.55 * ndvi + 0.20 * rain_frac
-                   + RNG.normal(0, 0.03, size=ndvi.shape), -0.3, 0.7)
+                   + rng.normal(0, 0.03, size=ndvi.shape), -0.3, 0.7)
 
 
-def _backscatter(ndvi: np.ndarray, is_soybean: bool):
+def _backscatter(rng: np.random.Generator, ndvi: np.ndarray, is_soybean: bool):
     """Sentinel-1 VV/VH backscatter (dB).  VH correlates with biomass."""
-    vv = VV_BASE + 3.0 * ndvi + RNG.normal(0, 0.6, size=ndvi.shape)
-    vh = VH_BASE + 5.5 * ndvi + RNG.normal(0, 0.8, size=ndvi.shape)
+    vv = VV_BASE + 3.0 * ndvi + rng.normal(0, 0.6, size=ndvi.shape)
+    vh = VH_BASE + 5.5 * ndvi + rng.normal(0, 0.8, size=ndvi.shape)
     if not is_soybean:
-        vv += RNG.normal(-1.0, 0.5, size=ndvi.shape)
-        vh += RNG.normal(-1.5, 0.5, size=ndvi.shape)
+        vv += rng.normal(-1.0, 0.5, size=ndvi.shape)
+        vh += rng.normal(-1.5, 0.5, size=ndvi.shape)
     return vv, vh
 
 
-def _cloud_fraction(n_times: int, tier: str) -> np.ndarray:
+def _cloud_fraction(rng: np.random.Generator, n_times: int, tier: str) -> np.ndarray:
     """Per-timestep cloud fraction for a parcel, shaped by monsoon peak."""
     mu, sigma = CLOUD_TIER_PARAMS[tier]
-    base = RNG.normal(mu, sigma, size=n_times)
+    base = rng.normal(mu, sigma, size=n_times)
     # Boost cloud during Jul-Aug (timesteps 2-6 roughly)
     monsoon_boost = np.zeros(n_times)
     monsoon_boost[2:7] = 0.15
     return np.clip(base + monsoon_boost, 0.0, 1.0)
 
 
-def _parcel_yield(peak_ndvi: float, integrated_ndvi: float,
+def _parcel_yield(rng: np.random.Generator, peak_ndvi: float, integrated_ndvi: float,
                   total_rain_mm: float, is_soybean: bool) -> float:
     """Synthetic yield (t/ha) correlated with VI and weather."""
     if not is_soybean:
@@ -141,7 +140,7 @@ def _parcel_yield(peak_ndvi: float, integrated_ndvi: float,
     y = (0.45 * peak_ndvi
          + 0.30 * (integrated_ndvi / 10.0)
          + 0.10 * (total_rain_mm / 1000.0)
-         + RNG.normal(0, 0.08))
+         + rng.normal(0, 0.08))
     return float(np.clip(y, 0.3, 2.2))
 
 
@@ -157,6 +156,7 @@ def _doy_to_date(year: int, doy: int) -> pd.Timestamp:
 def generate() -> dict[str, pd.DataFrame]:
     """Generate all synthetic datasets and return them as DataFrames."""
 
+    rng = np.random.default_rng(SEED)
     all_optical_rows: list[dict] = []
     all_sar_rows: list[dict] = []
     all_weather_rows: list[dict] = []
@@ -171,33 +171,33 @@ def generate() -> dict[str, pd.DataFrame]:
         n_times = len(doys)
 
         # Year-level rainfall deviation (good / bad monsoon)
-        rain_year_factor = RNG.uniform(0.80, 1.20)
+        rain_year_factor = rng.uniform(0.80, 1.20)
 
         for block in BLOCKS:
             # Block-level random shift
-            block_yield_shift = RNG.normal(0, 0.06)
-            block_rain_shift = RNG.uniform(-0.10, 0.10)
+            block_yield_shift = rng.normal(0, 0.06)
+            block_rain_shift = rng.uniform(-0.10, 0.10)
 
             for _p in range(PARCELS_PER_BLOCK):
                 pid = f"P{parcel_id:04d}"
                 parcel_id += 1
 
-                is_soybean = RNG.random() < SOYBEAN_FRAC
+                is_soybean = rng.random() < SOYBEAN_FRAC
                 crop_label = "soybean" if is_soybean else "non_soybean"
 
                 # Assign cloud-cover tier
-                tier_idx = RNG.choice(3, p=CLOUD_TIER_PROBS)
+                tier_idx = rng.choice(3, p=CLOUD_TIER_PROBS)
                 cloud_tier = ["low", "medium", "high"][tier_idx]
 
                 # Sowing & peak DOY
-                sow_doy = int(np.clip(RNG.normal(SOWING_DOY_MEAN, SOWING_DOY_STD),
+                sow_doy = int(np.clip(rng.normal(SOWING_DOY_MEAN, SOWING_DOY_STD),
                                       SEASON_START_DOY, 210))
-                peak_doy = int(np.clip(RNG.normal(PEAK_DOY_MEAN, PEAK_DOY_STD),
+                peak_doy = int(np.clip(rng.normal(PEAK_DOY_MEAN, PEAK_DOY_STD),
                                        240, 280))
-                ndvi_peak = np.clip(RNG.normal(NDVI_PEAK_MEAN, NDVI_PEAK_STD),
+                ndvi_peak = np.clip(rng.normal(NDVI_PEAK_MEAN, NDVI_PEAK_STD),
                                     0.55, 0.92)
                 if not is_soybean:
-                    ndvi_peak *= RNG.uniform(0.3, 0.6)
+                    ndvi_peak *= rng.uniform(0.3, 0.6)
 
                 # --- Optical indices ---
                 ndvi_clean = _double_logistic(doys, sow_doy, peak_doy,
@@ -206,22 +206,22 @@ def generate() -> dict[str, pd.DataFrame]:
                 rain_frac = np.array([
                     RAIN_MONTHLY_MM.get(d.month, 10) / 310.0 for d in dates
                 ])
-                evi_clean = _evi_from_ndvi(ndvi_clean)
-                ndwi_clean = _ndwi_from_ndvi(ndvi_clean, rain_frac)
+                evi_clean = _evi_from_ndvi(rng, ndvi_clean)
+                ndwi_clean = _ndwi_from_ndvi(rng, ndvi_clean, rain_frac)
 
                 # Cloud masking: replace cloudy obs with NaN
-                cloud_frac = _cloud_fraction(n_times, cloud_tier)
-                cloud_mask = RNG.random(n_times) < cloud_frac
+                cloud_frac = _cloud_fraction(rng, n_times, cloud_tier)
+                cloud_mask = rng.random(n_times) < cloud_frac
 
                 ndvi_obs = np.where(cloud_mask, np.nan, ndvi_clean
-                                    + RNG.normal(0, 0.02, n_times))
+                                    + rng.normal(0, 0.02, n_times))
                 evi_obs = np.where(cloud_mask, np.nan, evi_clean
-                                   + RNG.normal(0, 0.02, n_times))
+                                   + rng.normal(0, 0.02, n_times))
                 ndwi_obs = np.where(cloud_mask, np.nan, ndwi_clean
-                                    + RNG.normal(0, 0.02, n_times))
+                                    + rng.normal(0, 0.02, n_times))
 
                 # --- SAR backscatter (not cloud-affected) ---
-                vv, vh = _backscatter(ndvi_clean, is_soybean)
+                vv, vh = _backscatter(rng, ndvi_clean, is_soybean)
 
                 # --- Weather (parcel-level slight perturbation) ---
                 rain_parcel = []
@@ -231,19 +231,20 @@ def generate() -> dict[str, pd.DataFrame]:
                     m = d.month
                     r = (RAIN_MONTHLY_MM.get(m, 10) / 30.0 * TIMESTEP_DAYS
                          * rain_year_factor * (1 + block_rain_shift)
-                         * RNG.uniform(0.6, 1.4))
+                         * rng.uniform(0.6, 1.4))
                     rain_parcel.append(max(r, 0.0))
                     temp_parcel.append(
-                        TEMP_MONTHLY_C.get(m, 28) + RNG.normal(0, 1.2))
+                        TEMP_MONTHLY_C.get(m, 28) + rng.normal(0, 1.2))
                     solar_parcel.append(
-                        SOLAR_MONTHLY_MJ.get(m, 16) * RNG.uniform(0.85, 1.15))
+                        SOLAR_MONTHLY_MJ.get(m, 16) * rng.uniform(0.85, 1.15))
                 rain_arr = np.array(rain_parcel)
 
                 # --- Yield ---
                 integrated_ndvi = float(np.nansum(ndvi_clean))
                 total_rain_mm = float(rain_arr.sum())
                 parcel_yield = _parcel_yield(
-                    float(ndvi_peak), integrated_ndvi, total_rain_mm, is_soybean)
+                    rng, float(ndvi_peak), integrated_ndvi, total_rain_mm, is_soybean
+                )
                 parcel_yield += block_yield_shift
 
                 # --- Collect rows ---
@@ -279,10 +280,10 @@ def generate() -> dict[str, pd.DataFrame]:
                     sowing_date=sow_date,
                     sowing_doy=sow_doy,
                     cloud_tier=cloud_tier,
-                    area_ha=round(RNG.uniform(0.5, 8.0), 2),
+                    area_ha=round(rng.uniform(0.5, 8.0), 2),
                     yield_t_per_ha=round(max(parcel_yield, 0.0), 3),
-                    lat=round(23.20 + RNG.uniform(-0.25, 0.25), 5),
-                    lon=round(77.08 + RNG.uniform(-0.35, 0.35), 5),
+                    lat=round(23.20 + rng.uniform(-0.25, 0.25), 5),
+                    lon=round(77.08 + rng.uniform(-0.35, 0.35), 5),
                 ))
 
     # Build DataFrames

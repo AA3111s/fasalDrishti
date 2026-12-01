@@ -19,6 +19,7 @@ from sqlalchemy import (
     create_engine,
     func,
 )
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, relationship, sessionmaker
 
 DATABASE_URL = os.getenv(
@@ -26,7 +27,10 @@ DATABASE_URL = os.getenv(
     "postgresql://fasaldrishti:fasaldrishti@localhost:5432/fasaldrishti",
 )
 
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, pool_size=10, max_overflow=20)
+database_url = make_url(DATABASE_URL)
+if database_url.drivername == "postgresql":
+    database_url = database_url.set(drivername="postgresql+psycopg2")
+engine = create_engine(database_url, pool_pre_ping=True, pool_size=10, max_overflow=20)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

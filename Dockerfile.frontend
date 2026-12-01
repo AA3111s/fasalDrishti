@@ -17,6 +17,9 @@ RUN printf 'server {\n\
     server_name _;\n\
     root /usr/share/nginx/html;\n\
     index index.html;\n\
+    location = /api/checkpoint {\n\
+        proxy_pass http://api:8000;\n\
+    }\n\
 \n\
     location / {\n\
         try_files $uri $uri/ /index.html;\n\

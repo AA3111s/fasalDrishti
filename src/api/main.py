@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Dict
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from src.api.database import SessionLocal, init_db
 from src.api.routes import anomaly_router, village_router, yield_router
+from src.config import PATHS
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,17 @@ app.add_middleware(
 app.include_router(yield_router)
 app.include_router(anomaly_router)
 app.include_router(village_router)
+
+
+@app.get("/api/checkpoint", tags=["Checkpoint"])
+def checkpoint_results() -> dict:
+    """Return the exported synthetic checkpoint results."""
+    try:
+        return json.loads((PATHS.data_interim / "checkpoint.json").read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=503, detail="Generate results with python -m src.models.checkpoint."
+        ) from exc
 
 
 @app.get("/", tags=["System"])
